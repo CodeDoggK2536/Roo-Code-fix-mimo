@@ -6,11 +6,23 @@
 
 > Your AI-Powered Dev Team, Right in Your Editor
 
-A fork of [Roo Code](https://github.com/RooCodeInc/Roo-Code) with two modifications / fork 自 [Roo Code](https://github.com/RooCodeInc/Roo-Code)，有以下两项改动：
+A fork of [Roo Code](https://github.com/RooCodeInc/Roo-Code) with two modifications / fork 自 [Roo Code](https://github.com/RooCodeInc/Roo-Code).
 
-**1. Fix XiaoMi MiMo Error 400 / 修复 MiMo 模型 Error 400** — MiMo API requires `reasoning_content` on assistant messages with `tool_calls`. / MiMo API 要求带 `tool_calls` 的 assistant 消息包含 `reasoning_content` 字段。Added [`convertToMimoFormat()`](src/api/transform/mimo-format.ts) + auto-detection in [`OpenAiHandler`](src/api/providers/openai.ts) & [`BaseOpenAiCompatibleProvider`](src/api/providers/base-openai-compatible-provider.ts). Credit: [CSDN 博客](https://blog.csdn.net/2301_76933862/article/details/161090814)
+### 1. Fix XiaoMi MiMo Error 400 / 修复 MiMo 模型 Error 400
 
-**2. "Collapse Command Output" setting / 命令输出折叠设置** — Toggle to control whether terminal output is expanded or collapsed by default (Settings → UI). / 控制终端命令输出默认展开还是折叠（Settings → UI）。See [`commandOutputCollapsed`](packages/types/src/global-settings.ts:201) & [`CommandExecution`](webview-ui/src/components/chat/CommandExecution.tsx:35).
+MiMo API requires `reasoning_content` on assistant messages with `tool_calls`.
+MiMo API 要求带 `tool_calls` 的 assistant 消息包含 `reasoning_content` 字段。
+
+Added [`convertToMimoFormat()`](src/api/transform/mimo-format.ts) + auto-detection in [`OpenAiHandler`](src/api/providers/openai.ts) & [`BaseOpenAiCompatibleProvider`](src/api/providers/base-openai-compatible-provider.ts).
+
+Credit: [CSDN 博客](https://blog.csdn.net/2301_76933862/article/details/161090814)
+
+### 2. "Collapse Command Output" setting / 命令输出折叠设置
+
+Toggle to control whether terminal output is expanded or collapsed by default (**Settings → UI**).
+控制终端命令输出默认展开还是折叠（**Settings → UI**）。
+
+See [`commandOutputCollapsed`](packages/types/src/global-settings.ts:201) & [`CommandExecution`](webview-ui/src/components/chat/CommandExecution.tsx:35).
 
 ---
 
@@ -36,7 +48,7 @@ A fork of [Roo Code](https://github.com/RooCodeInc/Roo-Code) with two modificati
 - [简体中文](locales/zh-CN/README.md)
 - [繁體中文](locales/zh-TW/README.md)
 - ...
-  </details>
+    </details>
 
 ---
 
