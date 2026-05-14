@@ -43,6 +43,7 @@ vi.mock("../CommandPatternSelector", () => ({
 // Mock ExtensionStateContext
 const mockExtensionState = {
 	terminalShellIntegrationDisabled: false,
+	commandOutputCollapsed: true,
 	allowedCommands: ["npm"],
 	deniedCommands: ["rm"],
 	setAllowedCommands: vi.fn(),
@@ -284,10 +285,10 @@ Suggested patterns: npm, npm install, npm run`
 		expect(screen.queryByTestId("command-pattern-selector")).not.toBeInTheDocument()
 	})
 
-	it("should expand output when terminal shell integration is disabled", () => {
-		const disabledState = {
+	it("should collapse output by default when commandOutputCollapsed is true", () => {
+		const stateWithCollapsed = {
 			...mockExtensionState,
-			terminalShellIntegrationDisabled: true,
+			commandOutputCollapsed: true,
 		}
 
 		const commandText = `npm install
@@ -295,12 +296,36 @@ Output:
 Output here`
 
 		render(
-			<ExtensionStateContext.Provider value={disabledState as any}>
+			<ExtensionStateContext.Provider value={stateWithCollapsed as any}>
 				<CommandExecution executionId="test-1" text={commandText} />
 			</ExtensionStateContext.Provider>,
 		)
 
-		// Output should be visible when shell integration is disabled
+		// Output should be collapsed by default when commandOutputCollapsed is true
+		const codeBlocks = screen.getAllByTestId("code-block")
+		expect(codeBlocks).toHaveLength(1) // Only command block
+
+		const terminalOutput = screen.getByTestId("terminal-output")
+		expect(terminalOutput).toHaveTextContent("Output here")
+	})
+
+	it("should expand output when commandOutputCollapsed is false", () => {
+		const stateWithExpanded = {
+			...mockExtensionState,
+			commandOutputCollapsed: false,
+		}
+
+		const commandText = `npm install
+Output:
+Output here`
+
+		render(
+			<ExtensionStateContext.Provider value={stateWithExpanded as any}>
+				<CommandExecution executionId="test-1" text={commandText} />
+			</ExtensionStateContext.Provider>,
+		)
+
+		// Output should be expanded when commandOutputCollapsed is false
 		const codeBlocks = screen.getAllByTestId("code-block")
 		expect(codeBlocks).toHaveLength(1) // Only command block
 

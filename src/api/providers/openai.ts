@@ -15,15 +15,19 @@ import type { ApiHandlerOptions } from "../../shared/api"
 import { TagMatcher } from "../../utils/tag-matcher"
 
 import { convertToOpenAiMessages } from "../transform/openai-format"
+import { convertToMimoFormat } from "../transform/mimo-format"
 import { convertToR1Format } from "../transform/r1-format"
 import { ApiStream, ApiStreamUsageChunk } from "../transform/stream"
 import { getModelParams } from "../transform/model-params"
-
 import { DEFAULT_HEADERS } from "./constants"
 import { BaseProvider } from "./base-provider"
 import type { SingleCompletionHandler, ApiHandlerCreateMessageMetadata } from "../index"
 import { getApiRequestTimeout } from "./utils/timeout-config"
 import { handleOpenAIError } from "./utils/openai-error-handler"
+
+function isMimoModelOrEndpoint(modelId: string | undefined, baseUrl: string | undefined): boolean {
+	return [modelId, baseUrl].some((value) => value?.toLowerCase().includes("mimo"))
+}
 
 // TODO: Rename this to OpenAICompatibleHandler. Also, I think the
 // `OpenAINativeHandler` can subclass from this, since it's obviously
@@ -36,7 +40,6 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 	constructor(options: ApiHandlerOptions) {
 		super()
 		this.options = options
-
 		const baseURL = this.options.openAiBaseUrl || "https://api.openai.com/v1"
 		const apiKey = this.options.openAiApiKey ?? "not-provided"
 		const isAzureAiInference = this._isAzureAiInference(this.options.openAiBaseUrl)
@@ -90,6 +93,7 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 		const enabledR1Format = this.options.openAiR1FormatEnabled ?? false
 		const isAzureAiInference = this._isAzureAiInference(modelUrl)
 		const deepseekReasoner = modelId.includes("deepseek-reasoner") || enabledR1Format
+		const isMimoModel = isMimoModelOrEndpoint(modelId, modelUrl)
 
 		if (modelId.includes("o1") || modelId.includes("o3") || modelId.includes("o4")) {
 			yield* this.handleO3FamilyMessage(modelId, systemPrompt, messages, metadata)
@@ -106,6 +110,14 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 
 			if (deepseekReasoner) {
 				convertedMessages = convertToR1Format([{ role: "user", content: systemPrompt }, ...messages])
+			} else if (isMimoModel) {
+				convertedMessages = [
+					{ role: "system" as const, content: systemPrompt },
+					...convertToMimoFormat(messages, {
+						mergeToolResultText: true,
+						forceReasoningContent: true,
+					}),
+				]
 			} else {
 				if (modelInfo.supportsPromptCache) {
 					systemMessage = {
@@ -159,6 +171,7 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 				stream: true as const,
 				...(isGrokXAI ? {} : { stream_options: { include_usage: true } }),
 				...(reasoning && reasoning),
+				...(isMimoModel && { thinking: { type: "enabled" } }),
 				tools: this.convertToolsForOpenAI(metadata?.tools),
 				tool_choice: metadata?.tool_choice,
 				parallel_tool_calls: metadata?.parallelToolCalls ?? true,
@@ -221,15 +234,26 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 				yield this.processUsageMetrics(lastUsage, modelInfo)
 			}
 		} else {
+			const nonStreamingMessages = deepseekReasoner
+				? convertToR1Format([{ role: "user", content: systemPrompt }, ...messages])
+				: isMimoModel
+					? [
+							{ role: "system" as const, content: systemPrompt },
+							...convertToMimoFormat(messages, {
+								mergeToolResultText: true,
+								forceReasoningContent: true,
+							}),
+						]
+					: [systemMessage, ...convertToOpenAiMessages(messages)]
+
 			const requestOptions: OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming = {
 				model: modelId,
-				messages: deepseekReasoner
-					? convertToR1Format([{ role: "user", content: systemPrompt }, ...messages])
-					: [systemMessage, ...convertToOpenAiMessages(messages)],
+				messages: nonStreamingMessages,
 				// Tools are always present (minimum ALWAYS_AVAILABLE_TOOLS)
 				tools: this.convertToolsForOpenAI(metadata?.tools),
 				tool_choice: metadata?.tool_choice,
 				parallel_tool_calls: metadata?.parallelToolCalls ?? true,
+				...(isMimoModel && { thinking: { type: "enabled" } }),
 			}
 
 			// Add max_tokens if needed
@@ -246,6 +270,13 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 			}
 
 			const message = response.choices?.[0]?.message
+
+			if ((message as any)?.reasoning_content) {
+				yield {
+					type: "reasoning",
+					text: ((message as any).reasoning_content as string | undefined) || "",
+				}
+			}
 
 			if (message?.tool_calls) {
 				for (const toolCall of message.tool_calls) {
@@ -281,7 +312,10 @@ export class OpenAiHandler extends BaseProvider implements SingleCompletionHandl
 
 	override getModel() {
 		const id = this.options.openAiModelId ?? ""
-		const info: ModelInfo = this.options.openAiCustomModelInfo ?? openAiModelInfoSaneDefaults
+		const baseInfo: ModelInfo = this.options.openAiCustomModelInfo ?? openAiModelInfoSaneDefaults
+		const info: ModelInfo = isMimoModelOrEndpoint(id, this.options.openAiBaseUrl)
+			? { ...baseInfo, preserveReasoning: true }
+			: baseInfo
 		const params = getModelParams({
 			format: "openai",
 			modelId: id,

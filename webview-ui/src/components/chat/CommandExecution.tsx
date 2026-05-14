@@ -34,7 +34,8 @@ interface CommandExecutionProps {
 
 export const CommandExecution = ({ executionId, text, icon, title }: CommandExecutionProps) => {
 	const {
-		terminalShellIntegrationDisabled = false,
+		//terminalShellIntegrationDisabled = false,
+		commandOutputCollapsed = true,
 		allowedCommands = [],
 		deniedCommands = [],
 		setAllowedCommands,
@@ -43,9 +44,8 @@ export const CommandExecution = ({ executionId, text, icon, title }: CommandExec
 
 	const { command, output: parsedOutput } = useMemo(() => parseCommandAndOutput(text), [text])
 
-	// If we aren't opening the VSCode terminal for this command then we default
-	// to expanding the command execution output.
-	const [isExpanded, setIsExpanded] = useState(terminalShellIntegrationDisabled)
+	// Respect the user's setting for command output collapse.
+	const [isExpanded, setIsExpanded] = useState(!commandOutputCollapsed)
 	const [streamingOutput, setStreamingOutput] = useState("")
 	const [status, setStatus] = useState<CommandExecutionStatus | null>(null)
 

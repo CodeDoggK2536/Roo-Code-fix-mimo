@@ -219,6 +219,72 @@ describe("OpenAiHandler", () => {
 			expect(textChunks[0].text).toBe("Test response")
 		})
 
+		it("should pass Mimo messages and thinking parameter for mimo models", async () => {
+			const mimoHandler = new OpenAiHandler({
+				...mockOptions,
+				openAiModelId: "mimo-vl-7b",
+			})
+
+			const messagesWithToolCall = [
+				{
+					role: "assistant" as const,
+					content: [
+						{
+							type: "tool_use" as const,
+							id: "call_123",
+							name: "test_tool",
+							input: {},
+						},
+					],
+				},
+			]
+
+			const stream = mimoHandler.createMessage(systemPrompt, messagesWithToolCall)
+			for await (const _chunk of stream) {
+				// Consume the stream
+			}
+
+			const requestOptions = mockCreate.mock.calls[0][0]
+			expect(requestOptions.thinking).toEqual({ type: "enabled" })
+			expect(requestOptions.messages).toEqual([
+				{ role: "system", content: systemPrompt },
+				{
+					role: "assistant",
+					content: null,
+					tool_calls: [
+						{
+							id: "call_123",
+							type: "function",
+							function: {
+								name: "test_tool",
+								arguments: "{}",
+							},
+						},
+					],
+					reasoning_content: "",
+				},
+			])
+		})
+
+		it("should preserve reasoning for mimo models so reasoning_content can be round-tripped", () => {
+			const mimoHandler = new OpenAiHandler({
+				...mockOptions,
+				openAiModelId: "mimo-v2.5-pro",
+			})
+
+			expect(mimoHandler.getModel().info.preserveReasoning).toBe(true)
+		})
+
+		it("should detect mimo endpoints even when the model id is an alias", () => {
+			const mimoHandler = new OpenAiHandler({
+				...mockOptions,
+				openAiBaseUrl: "https://api.mimo.example/v1",
+				openAiModelId: "coding-model",
+			})
+
+			expect(mimoHandler.getModel().info.preserveReasoning).toBe(true)
+		})
+
 		it("should handle tool calls in streaming responses", async () => {
 			mockCreate.mockImplementation(async (options) => {
 				return {

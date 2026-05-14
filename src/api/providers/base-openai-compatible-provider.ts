@@ -7,6 +7,7 @@ import { type ApiHandlerOptions, getModelMaxOutputTokens } from "../../shared/ap
 import { TagMatcher } from "../../utils/tag-matcher"
 import { ApiStream, ApiStreamUsageChunk } from "../transform/stream"
 import { convertToOpenAiMessages } from "../transform/openai-format"
+import { convertToMimoFormat } from "../transform/mimo-format"
 
 import type { SingleCompletionHandler, ApiHandlerCreateMessageMetadata } from "../index"
 import { DEFAULT_HEADERS } from "./constants"
@@ -85,17 +86,22 @@ export abstract class BaseOpenAiCompatibleProvider<ModelName extends string>
 			}) ?? undefined
 
 		const temperature = this.options.modelTemperature ?? info.defaultTemperature ?? this.defaultTemperature
+		const isMimoModel = model.toLowerCase().includes("mimo")
+		const convertedMessages = isMimoModel
+			? convertToMimoFormat(messages, { mergeToolResultText: true, forceReasoningContent: true })
+			: convertToOpenAiMessages(messages)
 
 		const params: OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming = {
 			model,
 			max_tokens,
 			temperature,
-			messages: [{ role: "system", content: systemPrompt }, ...convertToOpenAiMessages(messages)],
+			messages: [{ role: "system", content: systemPrompt }, ...convertedMessages],
 			stream: true,
 			stream_options: { include_usage: true },
 			tools: this.convertToolsForOpenAI(metadata?.tools),
 			tool_choice: metadata?.tool_choice,
 			parallel_tool_calls: metadata?.parallelToolCalls ?? true,
+			...(isMimoModel && { thinking: { type: "enabled" } }),
 		}
 
 		// Add thinking parameter if reasoning is enabled and model supports it

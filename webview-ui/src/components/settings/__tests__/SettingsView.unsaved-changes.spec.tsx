@@ -306,6 +306,7 @@ describe("SettingsView - Unsaved Changes Detection", () => {
 		openRouterImageApiKey: undefined,
 		openRouterImageGenerationSelectedModel: undefined,
 		reasoningBlockCollapsed: true,
+		commandOutputCollapsed: true,
 	}
 
 	beforeEach(() => {

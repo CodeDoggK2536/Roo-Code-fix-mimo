@@ -278,6 +278,7 @@ export type ExtensionState = Pick<
 	| "openRouterImageGenerationSelectedModel"
 	| "includeTaskHistoryInEnhance"
 	| "reasoningBlockCollapsed"
+	| "commandOutputCollapsed"
 	| "enterBehavior"
 	| "includeCurrentTime"
 	| "includeCurrentCost"

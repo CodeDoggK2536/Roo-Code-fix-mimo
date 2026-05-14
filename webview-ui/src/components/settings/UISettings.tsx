@@ -10,12 +10,14 @@ import { ExtensionStateContextType } from "@/context/ExtensionStateContext"
 
 interface UISettingsProps extends HTMLAttributes<HTMLDivElement> {
 	reasoningBlockCollapsed: boolean
+	commandOutputCollapsed: boolean
 	enterBehavior: "send" | "newline"
 	setCachedStateField: SetCachedStateField<keyof ExtensionStateContextType>
 }
 
 export const UISettings = ({
 	reasoningBlockCollapsed,
+	commandOutputCollapsed,
 	enterBehavior,
 	setCachedStateField,
 	...props
@@ -30,6 +32,10 @@ export const UISettings = ({
 
 	const handleReasoningBlockCollapsedChange = (value: boolean) => {
 		setCachedStateField("reasoningBlockCollapsed", value)
+	}
+
+	const handleCommandOutputCollapsedChange = (value: boolean) => {
+		setCachedStateField("commandOutputCollapsed", value)
 	}
 
 	const handleEnterBehaviorChange = (requireCtrlEnter: boolean) => {
@@ -57,6 +63,24 @@ export const UISettings = ({
 							</VSCodeCheckbox>
 							<div className="text-vscode-descriptionForeground text-sm ml-5 mt-1">
 								{t("settings:ui.collapseThinking.description")}
+							</div>
+						</div>
+					</SearchableSetting>
+
+					{/* Collapse Command Output Setting */}
+					<SearchableSetting
+						settingId="ui-collapse-command-output"
+						section="ui"
+						label={t("settings:ui.collapseCommandOutput.label")}>
+						<div className="flex flex-col gap-1">
+							<VSCodeCheckbox
+								checked={commandOutputCollapsed}
+								onChange={(e: any) => handleCommandOutputCollapsedChange(e.target.checked)}
+								data-testid="collapse-command-output-checkbox">
+								<span className="font-medium">{t("settings:ui.collapseCommandOutput.label")}</span>
+							</VSCodeCheckbox>
+							<div className="text-vscode-descriptionForeground text-sm ml-5 mt-1">
+								{t("settings:ui.collapseCommandOutput.description")}
 							</div>
 						</div>
 					</SearchableSetting>

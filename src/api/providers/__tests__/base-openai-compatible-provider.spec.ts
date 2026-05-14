@@ -22,10 +22,22 @@ vi.mock("openai", () => ({
 }))
 
 // Create a concrete test implementation of the abstract base class
-class TestOpenAiCompatibleProvider extends BaseOpenAiCompatibleProvider<"test-model"> {
-	constructor(apiKey: string) {
-		const testModels: Record<"test-model", ModelInfo> = {
-			"test-model": {
+type TestModelId = "test-model" | "test-mimo-model"
+
+const testModelInfo: ModelInfo = {
+	maxTokens: 4096,
+	contextWindow: 128000,
+	supportsImages: false,
+	supportsPromptCache: false,
+	inputPrice: 0.5,
+	outputPrice: 1.5,
+}
+
+class TestOpenAiCompatibleProvider extends BaseOpenAiCompatibleProvider<TestModelId> {
+	constructor(apiKey: string, modelId: TestModelId = "test-model") {
+		const testModels: Record<TestModelId, ModelInfo> = {
+			"test-model": testModelInfo,
+			"test-mimo-model": {
 				maxTokens: 4096,
 				contextWindow: 128000,
 				supportsImages: false,
@@ -38,7 +50,7 @@ class TestOpenAiCompatibleProvider extends BaseOpenAiCompatibleProvider<"test-mo
 		super({
 			providerName: "TestProvider",
 			baseURL: "https://test.example.com/v1",
-			defaultProviderModelId: "test-model",
+			defaultProviderModelId: modelId,
 			providerModels: testModels,
 			apiKey,
 		})
@@ -58,6 +70,44 @@ describe("BaseOpenAiCompatibleProvider", () => {
 	})
 
 	describe("TagMatcher reasoning tags", () => {
+		it("should pass Mimo messages and thinking parameter for mimo models", async () => {
+			const mimoHandler = new TestOpenAiCompatibleProvider("test-api-key", "test-mimo-model")
+			mockCreate.mockImplementationOnce(() => {
+				return {
+					[Symbol.asyncIterator]: () => ({
+						next: vi.fn().mockResolvedValueOnce({ done: true }),
+					}),
+				}
+			})
+
+			const messages = [
+				{
+					role: "assistant" as const,
+					content: [
+						{
+							type: "tool_use" as const,
+							id: "call_123",
+							name: "test_tool",
+							input: {},
+						},
+					],
+				},
+			]
+
+			const stream = mimoHandler.createMessage("system prompt", messages)
+			for await (const _chunk of stream) {
+				// Consume the stream
+			}
+
+			const requestOptions = mockCreate.mock.calls[0][0]
+			expect(requestOptions.thinking).toEqual({ type: "enabled" })
+			expect(requestOptions.messages[1]).toMatchObject({
+				role: "assistant",
+				tool_calls: expect.any(Array),
+				reasoning_content: "",
+			})
+		})
+
 		it("should handle reasoning tags (<think>) from stream", async () => {
 			mockCreate.mockImplementationOnce(() => {
 				return {
